@@ -8,6 +8,7 @@ import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.ExternalAnnotator;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.markdown.utils.doc.DocMarkdownToHtmlConverter;
+import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
@@ -18,7 +19,6 @@ import com.intellij.plugins.bodhi.pmd.annotator.langversion.ManagedLanguageVersi
 import com.intellij.plugins.bodhi.pmd.core.PMDResultCollector;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.intellij.webSymbols.utils.HtmlMarkdownUtils;
 import net.sourceforge.pmd.lang.Language;
 import net.sourceforge.pmd.lang.LanguageRegistry;
 import net.sourceforge.pmd.lang.rule.Rule;
@@ -28,12 +28,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
  * Display PMD violations in the editor and in the problem view
  */
 public abstract class PMDExternalLanguageAnnotator extends ExternalAnnotator<FileInfo, PMDAnnotations> {
+
+    private static final Set<String> failedFileRuleSets = ConcurrentHashMap.newKeySet();
 
     protected final Language language;
     protected final Logger logger;
@@ -67,12 +71,24 @@ public abstract class PMDExternalLanguageAnnotator extends ExternalAnnotator<Fil
         PMDAnnotationRenderer renderer = new PMDAnnotationRenderer();
         for (String ruleSetPath : inEditorAnnotationActiveRuleSets) {
             if (isRuleSetForGivenFile(info, ruleSetPath)) {
-                collector.runPMDAndGetResultsForSingleFileNew(
-                        info.file(),
-                        info.languageVersion(),
-                        ruleSetPath,
-                        projectComponent,
-                        renderer);
+                String failureKey = info.file().getViewProvider().getVirtualFile().getPath() + '|' + ruleSetPath;
+                try {
+                    collector.runPMDAndGetResultsForSingleFileNew(
+                            info.file(),
+                            info.languageVersion(),
+                            ruleSetPath,
+                            projectComponent,
+                            renderer);
+                    failedFileRuleSets.remove(failureKey);
+                } catch (Exception | StackOverflowError e) {
+                    if (e instanceof ControlFlowException || e instanceof CancellationException) {
+                        throw e;
+                    }
+                    if (failedFileRuleSets.add(failureKey)) {
+                        logger.warn("PMD failed on %s with ruleset %s: %s".formatted(info.file().getName(), ruleSetPath, e));
+                    }
+                    logger.debug(e);
+                }
             }
         }
 

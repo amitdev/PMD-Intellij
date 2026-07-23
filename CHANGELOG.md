@@ -32,6 +32,7 @@
 
 - `UnsupportedOperationException` when running PMD on a selection without supported source files (e.g. an `.iml` file)
 - Stop application-scoped PMD actions from leaking projects
+- Guard the in-editor annotator against PMD errors (e.g. `StackOverflowError` on code being edited)
 
 ## [2.1.0] - 2026-02-07
 
