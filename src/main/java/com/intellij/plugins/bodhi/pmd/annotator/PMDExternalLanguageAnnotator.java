@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 /**
@@ -67,12 +68,18 @@ public abstract class PMDExternalLanguageAnnotator extends ExternalAnnotator<Fil
         PMDAnnotationRenderer renderer = new PMDAnnotationRenderer();
         for (String ruleSetPath : inEditorAnnotationActiveRuleSets) {
             if (isRuleSetForGivenFile(info, ruleSetPath)) {
-                collector.runPMDAndGetResultsForSingleFileNew(
-                        info.file(),
-                        info.languageVersion(),
-                        ruleSetPath,
-                        projectComponent,
-                        renderer);
+                try {
+                    collector.runPMDAndGetResultsForSingleFileNew(
+                            info.file(),
+                            info.languageVersion(),
+                            ruleSetPath,
+                            projectComponent,
+                            renderer);
+                } catch (CancellationException e) {
+                    throw e;
+                } catch (Throwable t) {
+                    logger.warn("PMD failed on " + info.file().getName() + " with ruleset " + ruleSetPath, t);
+                }
             }
         }
 
