@@ -26,6 +26,7 @@
 - Invalidate the PMD analysis cache when compiled classes change (e.g. after a build)
 - Fix PMD analysis cache failing on invalid jar files on the auxclasspath #322 (fixed in PMD 7.29.0)
 - Prevent creating the PMD result panel twice when it is requested concurrently from background threads #280
+- Remove closability on tab in toolwindow
 
 ### Fixed
 
