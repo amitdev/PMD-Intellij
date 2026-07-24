@@ -5,7 +5,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Constraints;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.plugins.bodhi.pmd.PMDInvoker;
-import com.intellij.plugins.bodhi.pmd.PMDProjectComponent;
 import com.intellij.plugins.bodhi.pmd.PMDUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -22,8 +21,6 @@ import java.util.*;
  */
 public abstract class PreDefinedAbstractClass extends DefaultActionGroup {
 
-    private PMDProjectComponent component;
-
     /**
      * Loads all the predefined rulesets in PMD and create actions for them.
      */
@@ -38,7 +35,7 @@ public abstract class PreDefinedAbstractClass extends DefaultActionGroup {
                 AnAction ruleAction = new AnAction(ruleName) {
                     public void actionPerformed(@NotNull AnActionEvent e) {
                         PMDInvoker.getInstance().runPMD(e, ruleFileName);
-                        getComponent().setLastRunActionAndRules(e, ruleFileName, false);
+                        PMDUtil.getProjectComponent(e).setLastRunActionAndRules(e, ruleFileName, false);
                     }
                 };
                 this.add(ruleAction);
@@ -49,7 +46,7 @@ public abstract class PreDefinedAbstractClass extends DefaultActionGroup {
                         public void actionPerformed(@NotNull AnActionEvent e) {
                             String categoryAllRules = String.join(PMDInvoker.RULE_DELIMITER, rulesetFilenames);
                             PMDInvoker.getInstance().runPMD(e, categoryAllRules);
-                            getComponent().setLastRunActionAndRules(e, categoryAllRules, false);
+                            PMDUtil.getProjectComponent(e).setLastRunActionAndRules(e, categoryAllRules, false);
                         }
                     };
                     this.add(allAction, Constraints.FIRST);
@@ -66,13 +63,5 @@ public abstract class PreDefinedAbstractClass extends DefaultActionGroup {
             return Thread.currentThread().getContextClassLoader().getResourceAsStream(filePath);
         }
         return resourceAsStream;
-    }
-
-    public void setComponent(PMDProjectComponent component) {
-        this.component = component;
-    }
-
-    public PMDProjectComponent getComponent() {
-        return component;
     }
 }

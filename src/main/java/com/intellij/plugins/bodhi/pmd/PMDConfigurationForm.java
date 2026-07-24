@@ -108,11 +108,7 @@ public class PMDConfigurationForm {
     }
 
     private void initializeActionManager() {
-        //Get the action group defined
-        DefaultActionGroup actionGroup = (DefaultActionGroup) ActionManager.getInstance().getAction("PMDSettingsEdit");
-        //Remove toolbar actions associated to previous form
-        actionGroup.removeAll();
-        //Add the toolbar actions associated to this form to it
+        DefaultActionGroup actionGroup = new DefaultActionGroup();
         actionGroup.add(new AddRuleSetAction("Add", "Add a custom ruleset", PlatformIcons.ADD_ICON));
         actionGroup.add(new EditRuleSetAction("Edit", "Edit selected ruleset", PlatformIcons.EDIT));
         actionGroup.add(new DeleteRuleSetAction("Delete", "Remove selected ruleset", PlatformIcons.DELETE_ICON));

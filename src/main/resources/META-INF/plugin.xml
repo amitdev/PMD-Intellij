@@ -27,9 +27,6 @@
               popup="true" text="Custom"/>
     </group>
 
-    <!-- The group representing toolbar items in settings -->
-    <group id="PMDSettingsEdit" text="Custom Rule"/>
-
   </actions>
   <extensions defaultExtensionNs="com.intellij">
     <projectConfigurable id="PMD" parentId="tools" displayName="PMD" instance="com.intellij.plugins.bodhi.pmd.PMDConfigurable"/>
