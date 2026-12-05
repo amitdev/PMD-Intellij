@@ -175,26 +175,14 @@ public class AuxClasspathTest {
     }
 
     @Test
-    public void skipsJarThatIsNotAValidArchive() throws IOException {
-        // issue #322: PMD's analysis cache fails on invalid archives with a ZipException
+    public void keepsJarThatIsNotAValidArchive() throws IOException {
+        // issue #322: since PMD 7.29.0 (pmd/pmd#7156) PMD ignores invalid archives itself
         Path jar = createFile("libs/a.jar");
         Path invalidJar = createFile("libs/invalid.jar", "not a zip");
 
         AuxClasspath cp = AuxClasspath.build(List.of(invalidJar.toString(), jar.toString()), null);
 
-        assertEquals(List.of(jar.toString()), cp.getEntries());
-    }
-
-    @Test
-    public void usesJarAgainWhenItBecomesValid() throws IOException {
-        Path jar = createFile("libs/a.jar", "not a zip");
-        assertEquals(List.of(), AuxClasspath.build(List.of(jar.toString()), null).getEntries());
-
-        Files.delete(jar);
-        createFile("libs/a.jar");
-        Files.setLastModifiedTime(jar, FileTime.fromMillis(Files.getLastModifiedTime(jar).toMillis() + 5000));
-
-        assertEquals(List.of(jar.toString()), AuxClasspath.build(List.of(jar.toString()), null).getEntries());
+        assertEquals(List.of(invalidJar.toString(), jar.toString()), cp.getEntries());
     }
 
     private Path createJdk11Plus(String name) throws IOException {

@@ -47,14 +47,14 @@ public class AuxClasspathPmdTest {
     }
 
     @Test
-    public void pmdAnalysisCacheFailsOnInvalidJar() throws IOException {
-        // issue #322: ZipFileFingerprinter does not handle invalid archives (PMD 7.28.0)
+    public void pmdAnalysisCacheIgnoresInvalidJar() throws IOException {
+        // issue #322: ZipFileFingerprinter failed on invalid archives before PMD 7.29.0 (pmd/pmd#7156)
         Path invalidJar = Files.writeString(tmp.newFile("invalid.jar").toPath(), "not a zip");
 
         PMDConfiguration config = createConfigWithAnalysisCache();
         config.prependAuxClasspath(invalidJar.toString());
 
-        assertThrows(RuntimeException.class, () -> runAnalysis(config));
+        assertEquals(1, runAnalysis(config).getViolations().size());
     }
 
     @Test
