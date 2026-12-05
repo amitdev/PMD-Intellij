@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This is an IntelliJ IDEA plugin that integrates [PMD](https://pmd.github.io) static analysis into the IDE. It supports Java and Kotlin analysis, displays results in a dedicated tool window, shows inline editor annotations, and can run PMD before VCS commits.
 
 - Plugin ID: `PMDPlugin`
-- Current PMD version: 7.21.0 (see `gradle/libs.versions.toml`)
-- Target IntelliJ Platform: 2025.2 (build 241+, no upper bound)
+- PMD version: see `pmd` in `gradle/libs.versions.toml`
+- Target IntelliJ Platform: see `platformVersion` and `pluginSinceBuild` in `gradle.properties` (no upper bound)
 
 ## Build Commands
 
@@ -83,3 +83,12 @@ For in-editor annotations: **`PMDExternalJavaAnnotator`** / **`PMDExternalKotlin
 - `slf4j-api` is excluded from the PMD dependency bundle to avoid a `LinkageError` with IntelliJ's own SLF4J binding.
 - Multiple rule sets are comma-delimited (`PMDInvoker.RULE_DELIMITER = ","`).
 - The in-editor annotator uses a path-based heuristic to match rule sets to language: the rule set path must contain the PMD language ID (e.g., `java` or `kotlin`).
+
+## Writing and Reviewing Code: Scale
+
+Users run this plugin on large projects with files of thousands of lines. Correct code that is slow on large input is a bug, not a follow-up.
+
+- **Check the cost of every API called in a loop** over files, PSI elements, tokens or violations. Do not trust the name: look at the implementation (IntelliJ Platform sources are on GitHub in `JetBrains/intellij-community`). Example: `StringUtil.offsetToLineNumber(text, offset)` scans from offset 0 on every call, so calling it per PSI leaf made `CodeLineCounter` quadratic (9 s instead of 3 ms on a 5,000-line file). Precompute once (e.g. line start offsets plus binary search) or use `Document.getLineNumber`.
+- **Test with realistic size**, not only with a few lines. For code that walks a whole file or project, add a test on a generated file of thousands of lines with a generous time limit (see `CodeLineCounterTest.testLargeFileIsCountedInLinearTime`). The limit must catch quadratic behaviour, not measure small differences, so CI stays stable.
+- **Keep the EDT and read actions short**: no PMD runs, file walks or I/O on the EDT; take a read action per file instead of one for a whole project; check `ProgressIndicator.checkCanceled()` inside long loops.
+- **When reviewing**, ask for each changed loop: what is n in a large project, and what does one iteration cost? Report anything worse than linear in file or project size as a problem to fix before merge.

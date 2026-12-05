@@ -42,6 +42,28 @@ public class CodeLineCounterTest extends BasePlatformTestCase {
         assertEquals(0, CodeLineCounter.countCodeLines(file));
     }
 
+    public void testLargeFileIsCountedInLinearTime() {
+        int methods = 2_500;
+        StringBuilder text = new StringBuilder("class Large {\n");
+        for (int i = 0; i < methods; i++) {
+            text.append("    // method ").append(i).append('\n')
+                .append("    int m").append(i).append("() {\n")
+                .append("        return ").append(i).append(";\n")
+                .append("    }\n");
+        }
+        text.append("}\n");
+        PsiFile file = myFixture.configureByText("Large.java", text.toString());
+
+        long start = System.nanoTime();
+        int count = CodeLineCounter.countCodeLines(file);
+        long millis = (System.nanoTime() - start) / 1_000_000;
+
+        // per method 3 code lines (the comment line does not count), plus the class line and the closing brace
+        assertEquals(3 * methods + 2, count);
+        // about 10,000 lines: linear takes milliseconds, quadratic took seconds; the limit is generous so CI stays stable
+        assertTrue("counting " + count + " code lines took " + millis + " ms", millis < 2_000);
+    }
+
     private static final Set<Language> JAVA = Set.of(LanguageRegistry.PMD.getLanguageById("java"));
 
     public void testCountsOnlyFilesOfGivenLanguages() {
