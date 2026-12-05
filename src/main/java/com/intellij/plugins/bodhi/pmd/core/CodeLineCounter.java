@@ -3,7 +3,6 @@ package com.intellij.plugins.bodhi.pmd.core;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiComment;
 import com.intellij.plugins.bodhi.pmd.annotator.langversion.ManagedLanguageVersionResolver;
 import com.intellij.psi.PsiElement;
@@ -15,6 +14,7 @@ import com.intellij.psi.util.PsiTreeUtil;
 import net.sourceforge.pmd.lang.Language;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Set;
@@ -72,16 +72,43 @@ public final class CodeLineCounter {
      */
     public static int countCodeLines(@NotNull PsiFile file) {
         CharSequence text = file.getViewProvider().getContents();
+        int[] lineStarts = lineStarts(text);
         BitSet codeLines = new BitSet();
         for (PsiElement leaf : SyntaxTraverser.psiTraverser(file).filter(e -> e.getFirstChild() == null)) {
             TextRange range = leaf.getTextRange();
             if (range.isEmpty() || leaf instanceof PsiWhiteSpace || PsiTreeUtil.getParentOfType(leaf, PsiComment.class, false) != null) {
                 continue;
             }
-            int firstLine = StringUtil.offsetToLineNumber(text, range.getStartOffset());
-            int lastLine = StringUtil.offsetToLineNumber(text, range.getEndOffset() - 1);
+            int firstLine = lineOf(lineStarts, range.getStartOffset());
+            int lastLine = lineOf(lineStarts, range.getEndOffset() - 1);
             codeLines.set(firstLine, lastLine + 1);
         }
         return codeLines.cardinality();
+    }
+
+    /**
+     * @return the start offset of each line; a line ends at \n, \r\n or a lone \r (as in StringUtil.offsetToLineNumber)
+     */
+    static int[] lineStarts(@NotNull CharSequence text) {
+        int[] starts = new int[16];
+        int count = 1; // line 0 starts at offset 0
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\n' || (c == '\r' && (i + 1 == text.length() || text.charAt(i + 1) != '\n'))) {
+                if (count == starts.length) {
+                    starts = Arrays.copyOf(starts, count * 2);
+                }
+                starts[count++] = i + 1;
+            }
+        }
+        return Arrays.copyOf(starts, count);
+    }
+
+    /**
+     * @return the 0-based line of the offset, in O(log lines) instead of the O(offset) of StringUtil.offsetToLineNumber
+     */
+    static int lineOf(int[] lineStarts, int offset) {
+        int i = Arrays.binarySearch(lineStarts, offset);
+        return i >= 0 ? i : -i - 2;
     }
 }
