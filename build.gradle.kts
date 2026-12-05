@@ -42,7 +42,9 @@ dependencies {
         // for EAP
         val platformVersion = providers.gradleProperty("platformVersion").get()
         val useInstaller = !platformVersion.endsWith("-EAP-SNAPSHOT")
-        create(providers.gradleProperty("platformType"), providers.gradleProperty("platformVersion"), useInstaller = useInstaller)
+        create(providers.gradleProperty("platformType"), providers.gradleProperty("platformVersion")) {
+            this.useInstaller = useInstaller
+        }
 
         // Plugin Dependencies. Uses `platformBundledPlugins` property from the gradle.properties file for bundled IntelliJ Platform plugins.
         bundledPlugins(providers.gradleProperty("platformBundledPlugins").map { it.split(',') })
