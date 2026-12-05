@@ -160,8 +160,12 @@ public final class PMDProjectComponent implements PersistentStateComponent<Persi
      */
     public PMDResultPanel getResultPanel() {
         if (resultPanel == null) {
-            ApplicationManager.getApplication().invokeAndWait(() ->
-                    resultPanel = new PMDResultPanel(this));
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+                // check again: another thread may have created the panel while this one waited for the EDT
+                if (resultPanel == null) {
+                    resultPanel = new PMDResultPanel(this);
+                }
+            });
         }
         return resultPanel;
     }
