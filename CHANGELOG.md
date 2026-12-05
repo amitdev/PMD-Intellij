@@ -12,6 +12,10 @@
 - Fix PMD analysis cache failing on invalid jar files on the auxclasspath #322 (fixed in PMD 7.29.0)
 - Prevent creating the PMD result panel twice when it is requested concurrently from background threads #280
 
+### Fixed
+
+- `UnsupportedOperationException` when running PMD on a selection without supported source files (e.g. an `.iml` file)
+
 ## [2.1.0] - 2026-02-07
 
 ### Changed
