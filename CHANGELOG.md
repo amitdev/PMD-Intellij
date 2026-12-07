@@ -24,8 +24,6 @@
 - Update to PMD version 7.30.0
 - Improve auxclasspath for PMD 7.27+ type resolution: use the JDK of the project SDK (`jrt-fs.jar`/`rt.jar`) instead of the IDE runtime, skip not existing and empty entries
 - Invalidate the PMD analysis cache when compiled classes change (e.g. after a build)
-- Fix PMD analysis cache failing on invalid jar files on the auxclasspath #322 (fixed in PMD 7.29.0)
-- Prevent creating the PMD result panel twice when it is requested concurrently from background threads #280
 - Remove closability on tab in toolwindow
 
 ### Fixed
@@ -33,6 +31,9 @@
 - `UnsupportedOperationException` when running PMD on a selection without supported source files (e.g. an `.iml` file)
 - Stop application-scoped PMD actions from leaking projects
 - Guard the in-editor annotator against PMD errors (e.g. `StackOverflowError` on code being edited)
+- PMD analysis cache failing on invalid jar files on the auxclasspath #322 (fixed in PMD 7.29.0)
+- PMD result panel could be created twice when it was requested concurrently from background threads #280
+- Slow analysis of large files: code lines are now counted in linear time instead of quadratic
 
 ## [2.1.0] - 2026-02-07
 
