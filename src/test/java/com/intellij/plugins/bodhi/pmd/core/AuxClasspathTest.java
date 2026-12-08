@@ -152,14 +152,14 @@ public class AuxClasspathTest {
     }
 
     @Test
-    public void stampChangesWhenClassFileRecompiled() throws IOException {
+    public void stampDetectsRecompilationAfterClasspathWasBuilt() throws IOException {
         Path classFile = createFile("target/classes/p/A.class");
-        List<String> entries = List.of(classFile.getParent().getParent().toString());
-        long before = AuxClasspath.build(entries, null).getOutputStamp();
+        AuxClasspath classpath = AuxClasspath.build(List.of(classFile.getParent().getParent().toString()), null);
+        long before = classpath.getOutputStamp();
 
         Files.setLastModifiedTime(classFile, FileTime.fromMillis(Files.getLastModifiedTime(classFile).toMillis() + 5000));
 
-        assertNotEquals(before, AuxClasspath.build(entries, null).getOutputStamp());
+        assertNotEquals(before, classpath.getOutputStamp());
     }
 
     @Test

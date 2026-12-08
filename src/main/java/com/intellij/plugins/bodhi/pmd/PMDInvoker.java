@@ -198,15 +198,15 @@ public class PMDInvoker {
                             }
                         });
                         //Get the tree nodes from result collector
-                        List<PMDRuleSetEntryNode> resultRuleNodes = collector.runPMDAndGetResults(
+                        PMDResultCollector.AnalysisResult result = collector.runPMDAndGetResults(
                                 psiFiles,
                                 ruleSetPath,
                                 projectComponent,
                                 progressRenderer);
                         // sort rules by priority, rule and suppressed nodes are comparable
-                        resultRuleNodes.sort(null);
+                        result.nodes().sort(null);
 
-                        if (addRuleSetNode(resultPanel, ruleSetPath, resultRuleNodes, psiFiles, codeLinesPerLanguages, progress)) {
+                        if (addRuleSetNode(resultPanel, ruleSetPath, result, psiFiles, codeLinesPerLanguages, progress)) {
                             rootNode.calculateCounts();
                             resultPanel.reloadResultTree();
                         }
@@ -229,31 +229,32 @@ public class PMDInvoker {
     }
 
     /**
-     * Adds a node for the rule set with its results to the tree, when it has results or defines a score.
+     * Adds a node for the rule set when it has findings or a completed analysis with a score definition.
      *
      * @param codeLinesPerLanguages cache of the code line counts within a run, per set of languages (sorted ids)
      * @return whether a node was added
      */
-    private static boolean addRuleSetNode(PMDResultPanel resultPanel, String ruleSetPath, List<PMDRuleSetEntryNode> resultRuleNodes,
+    private static boolean addRuleSetNode(PMDResultPanel resultPanel, String ruleSetPath, PMDResultCollector.AnalysisResult result,
                                           List<PsiFile> psiFiles, Map<String, Integer> codeLinesPerLanguages,
                                           ProgressIndicator progress) {
         String desc = PMDResultCollector.getRuleSetDescription(ruleSetPath);
         Optional<RuleSetScoreSpec> scoreSpec = RuleSetScoreSpec.parse(desc);
         Optional<RuleSetScoreSpec> sustainabilitySpec = RuleSetScoreSpec.parseSustainability(desc);
-        boolean hasScore = scoreSpec.isPresent() || sustainabilitySpec.isPresent();
-        if (resultRuleNodes.isEmpty() && !hasScore) {
+        boolean showScore = result.complete() && !progress.isCanceled()
+                && (scoreSpec.isPresent() || sustainabilitySpec.isPresent());
+        if (result.nodes().isEmpty() && !showScore) {
             return false;
         }
         PMDRuleSetNode ruleSetNode = resultPanel.addCreateRuleSetNodeAtRoot(PMDUtil.getBareFileNameFromPath(ruleSetPath));
         ruleSetNode.setToolTip(RuleSetScoreSpec.stripMarker(desc));
-        if (hasScore) {
+        if (showScore) {
             Set<Language> languages = ruleSetLanguages(ruleSetPath);
             String languagesKey = languages.stream().map(Language::getId).sorted().collect(Collectors.joining(","));
             int codeLines = codeLinesPerLanguages.computeIfAbsent(languagesKey,
                     key -> CodeLineCounter.countCodeLines(psiFiles, languages, progress));
             ruleSetNode.setScoreInput(scoreSpec.orElse(null), sustainabilitySpec.orElse(null), codeLines);
         }
-        for (PMDRuleSetEntryNode resultRuleNode : resultRuleNodes) {
+        for (PMDRuleSetEntryNode resultRuleNode : result.nodes()) {
             resultPanel.addNode(ruleSetNode, resultRuleNode);
         }
         return true;
