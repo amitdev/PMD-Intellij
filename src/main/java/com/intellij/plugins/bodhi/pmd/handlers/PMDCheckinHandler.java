@@ -126,7 +126,7 @@ public class PMDCheckinHandler extends CheckinHandler {
                 }),
                 ruleSetPath,
                 plugin,
-                null);
+                null).nodes();
         if (!ruleSetResultNodes.isEmpty()) {
             ruleSetResultNode = createRuleSetNodeWithResults(ruleSetPath, ruleSetResultNodes);
         }

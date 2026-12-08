@@ -28,17 +28,17 @@ import java.util.stream.Stream;
  *     <li>JDK module roots in IntelliJ notation (e.g. {@code /jdk!/java.base}) are skipped, instead the
  *     {@code lib/jrt-fs.jar} (or {@code rt.jar} for Java 8) of the given SDK home is added, so PMD resolves
  *     the JDK classes of the project and not of the IDE runtime.</li>
- *     <li>An output stamp is calculated over the directory entries, because PMD's analysis cache does not
+ *     <li>Cached scans calculate an output stamp over the directory entries, because PMD's analysis cache does not
  *     notice changes in directories (e.g. {@code target/classes} appearing after a build).</li>
  * </ul>
  */
 public final class AuxClasspath {
     private final List<String> entries;
-    private final long outputStamp;
+    private final List<Path> outputRoots;
 
-    private AuxClasspath(List<String> entries, long outputStamp) {
+    private AuxClasspath(Collection<String> entries, List<Path> outputRoots) {
         this.entries = List.copyOf(entries);
-        this.outputStamp = outputStamp;
+        this.outputRoots = List.copyOf(outputRoots);
     }
 
     /**
@@ -47,16 +47,17 @@ public final class AuxClasspath {
      */
     public static AuxClasspath build(@NotNull Collection<String> rawEntries, @Nullable String sdkHome) {
         Set<String> entries = new LinkedHashSet<>();
-        long stamp = 1;
+        List<Path> outputRoots = new ArrayList<>();
         for (String raw : new LinkedHashSet<>(rawEntries)) {
             Path path = toPath(raw);
             if (path == null) {
                 continue;
             }
-            if (!isArchive(path)) {
-                stamp = 31 * stamp + stampOf(path);
+            boolean archive = isArchive(path);
+            if (!archive) {
+                outputRoots.add(path);
             }
-            if (Files.isRegularFile(path) || !isArchive(path) && isNonEmptyDirectory(path)) {
+            if (Files.isRegularFile(path) || !archive && isNonEmptyDirectory(path)) {
                 entries.add(raw);
             }
         }
@@ -64,7 +65,7 @@ public final class AuxClasspath {
         if (platform != null) {
             entries.add(platform.toString());
         }
-        return new AuxClasspath(new ArrayList<>(entries), stamp);
+        return new AuxClasspath(entries, outputRoots);
     }
 
     public List<String> getEntries() {
@@ -76,10 +77,14 @@ public final class AuxClasspath {
     }
 
     /**
-     * A value that changes when class files in the directory entries change, appear or disappear.
+     * Walks the classpath directories to detect class files that changed, appeared or disappeared.
      */
     public long getOutputStamp() {
-        return outputStamp;
+        long stamp = 1;
+        for (Path root : outputRoots) {
+            stamp = 31 * stamp + stampOf(root);
+        }
+        return stamp;
     }
 
     private static @Nullable Path toPath(String raw) {

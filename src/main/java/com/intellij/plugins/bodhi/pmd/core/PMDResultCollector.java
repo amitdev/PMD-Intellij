@@ -51,6 +51,10 @@ public class PMDResultCollector {
      */
     private static final Map<String, RuleSet> pathToRuleSet = new HashMap<>();
 
+    /** The findings and completion status for one ruleset run. */
+    public record AnalysisResult(List<PMDRuleSetEntryNode> nodes, boolean complete) {
+    }
+
     /**
      * Returns the report with pmd results
      * @return the report with pmd results
@@ -70,30 +74,33 @@ public class PMDResultCollector {
                 Map.of(languageVersion, Set.of(file)),
                 ruleSetPath,
                 comp,
-                extraRenderer);
+                extraRenderer,
+                false).nodes();
     }
 
-    public List<PMDRuleSetEntryNode> runPMDAndGetResults(
+    public AnalysisResult runPMDAndGetResults(
             List<PsiFile> files,
             String ruleSetPath,
             PMDProjectComponent comp,
             Renderer extraRenderer) {
         if(files.isEmpty()) {
-            return new ArrayList<>(); // mutable: callers sort the result
+            return new AnalysisResult(new ArrayList<>(), false); // mutable: callers sort the nodes
         }
 
         return runPMDAndGetResultsInternal(
                 getHighestLanguageVersionAndFiles(groupPsiFilesBySupportedLanguageAndVersion(files)),
                 ruleSetPath,
                 comp,
-                extraRenderer);
+                extraRenderer,
+                true);
     }
 
-    private List<PMDRuleSetEntryNode> runPMDAndGetResultsInternal(
+    private AnalysisResult runPMDAndGetResultsInternal(
             Map<LanguageVersion, Set<PsiFile>> languageVersionFiles,
             String ruleSetPath,
             PMDProjectComponent comp,
-            Renderer extraRenderer) {
+            Renderer extraRenderer,
+            boolean useAnalysisCache) {
 
         Map<ConfigOption, String> options = comp.getOptionToValue();
         Project project = comp.getCurrentProject();
@@ -103,12 +110,14 @@ public class PMDResultCollector {
         final long startMs = System.currentTimeMillis();
 
         final List<PMDRuleSetEntryNode> pmdRuleSetResults = new ArrayList<>();
+        boolean complete;
         try {
             PMDConfiguration pmdConfig = createPmdConfig(
                     ruleSetPath,
                     options.get(ConfigOption.THREADS),
                     project,
-                    new ArrayList<>(languageVersionFiles.keySet()));
+                    new ArrayList<>(languageVersionFiles.keySet()),
+                    useAnalysisCache);
 
             PMDResultAsTreeRenderer treeRenderer = new PMDResultAsTreeRenderer(
                     pmdRuleSetResults,
@@ -131,7 +140,9 @@ public class PMDResultCollector {
                                 pmd.files().addFile(new IDETextFile(languageVersion, file))));
 
                 pmd.addRenderers(renderers);
-                report = pmd.performAnalysisAndCollectReport();
+                Report analysisReport = pmd.performAnalysisAndCollectReport();
+                report = analysisReport;
+                complete = isAnalysisComplete(pmd, analysisReport);
             }
 
             if (exportingRenderer != null) {
@@ -139,11 +150,19 @@ public class PMDResultCollector {
                 comp.getResultPanel().getRootNode().setExportErrorMsg(exportErrMsg);
             }
         } catch (Exception e) {
+            complete = false;
             LOG.error("Failed to process", e);
         }
         LOG.debug("Finished pmd processing, took " + (System.currentTimeMillis() - startMs) + "ms");
 
-        return pmdRuleSetResults;
+        return new AnalysisResult(pmdRuleSetResults, complete);
+    }
+
+    static boolean isAnalysisComplete(PmdAnalysis pmd, Report analysisReport) {
+        return !pmd.getRulesets().isEmpty()
+                && pmd.getReporter().numErrors() == 0
+                && analysisReport.getProcessingErrors().isEmpty()
+                && analysisReport.getConfigurationErrors().isEmpty();
     }
 
     private Map<Language, Map<LanguageVersion, List<PsiFile>>> groupPsiFilesBySupportedLanguageAndVersion(
@@ -197,7 +216,8 @@ public class PMDResultCollector {
             String ruleSets,
             String optionThreads,
             Project project,
-            List<LanguageVersion> languageVersions
+            List<LanguageVersion> languageVersions,
+            boolean useAnalysisCache
     ) throws IOException {
         PMDConfiguration pmdConfig = new PMDConfiguration();
 
@@ -208,7 +228,12 @@ public class PMDResultCollector {
         pmdConfig.addRuleSet(ruleSets);
         pmdConfig.setReportFile(File.createTempFile("pmd", "report").toPath());
         pmdConfig.setShowSuppressedViolations(true);
-        pmdConfig.setAnalysisCacheLocation(PMDProjectCacheFile.getOrCreate(project, auxClasspath.getOutputStamp()));
+        if (useAnalysisCache) {
+            pmdConfig.setAnalysisCacheLocation(PMDProjectCacheFile.getOrCreate(project, auxClasspath.getOutputStamp()));
+        } else {
+            // Reanalyzing one editor file avoids fingerprinting the project's compiled output on every edit.
+            pmdConfig.setIgnoreIncrementalAnalysis(true);
+        }
 
         if (optionThreads == null || optionThreads.isEmpty()) {
             pmdConfig.setThreads(PMDUtil.AVAILABLE_PROCESSORS);
